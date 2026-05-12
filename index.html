@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <title>XVIRUS SOCIAL // SECURE</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        :root { --bg: #000; --neon: #00d4ff; --brd: #262626; --error: #ff0055; }
+        body { font-family: 'Outfit', sans-serif; background: var(--bg); color: #fff; margin: 0; padding-bottom: 80px; overflow-x: hidden; }
+        
+        /* Auth Screen */
+        #auth-screen { position: fixed; inset: 0; background: #000; z-index: 9999; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 15px; }
+        .auth-box { background: #080808; border: 1px solid var(--brd); padding: 30px; border-radius: 12px; width: 280px; text-align: center; }
+        
+        /* Main UI */
+        nav { background: var(--bg); border-bottom: 1px solid var(--brd); padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top:0; z-index:100; }
+        .nlogo { font-weight: 900; font-size: 1.2rem; color: var(--neon); text-shadow: 0 0 10px var(--neon); }
+        .container { max-width: 500px; margin: 0 auto; padding: 15px; }
+        
+        /* Elements */
+        #game-hub { background: #080808; border: 1px solid var(--brd); border-radius: 12px; padding: 15px; text-align: center; margin-bottom: 20px; }
+        #screen-container { width: 280px; height: 280px; margin: 0 auto; border: 2px solid var(--neon); background: #000; overflow: hidden; }
+        canvas { width: 100%; height: 100%; }
+        .lib-scroll { display: flex; gap: 10px; overflow-x: auto; padding: 15px 0; scrollbar-width: none; }
+        .game-card { min-width: 90px; height: 50px; background: #111; border: 1px solid var(--brd); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.6rem; color: var(--neon); cursor: pointer; font-weight: 900; text-transform: uppercase; }
+        
+        .post { background: var(--bg); border: 1px solid var(--brd); border-radius: 8px; margin-bottom: 20px; overflow: hidden; }
+        .p-header { padding: 10px; font-weight: 700; font-size: 0.8rem; border-bottom: 1px solid #111; }
+        .p-caption { padding: 12px; font-size: 0.85rem; }
+        
+        .post-input { position: fixed; bottom: 0; width: 100%; background: var(--bg); border-top: 1px solid var(--brd); padding: 10px; display: flex; gap: 10px; }
+        .inp { flex: 1; background: #1a1a1a; border: none; padding: 12px; border-radius: 20px; color: #fff; outline: none; border: 1px solid transparent; }
+        .inp:focus { border-color: var(--neon); }
+        .btn { background: none; border: none; color: var(--neon); font-weight: 900; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<!-- AUTHENTICATION LAYER -->
+<div id="auth-screen">
+    <div class="nlogo" style="font-size: 2rem; margin-bottom: 10px;">XVIRUS</div>
+    <div class="auth-box">
+        <input type="text" id="user-in" class="inp" placeholder="Username" style="width: 80%; margin-bottom: 10px;"><br>
+        <input type="password" id="pass-in" class="inp" placeholder="Password" style="width: 80%; margin-bottom: 20px;"><br>
+        <button class="btn" onclick="handleAuth('login')">LOGIN</button>
+        <button class="btn" onclick="handleAuth('signup')" style="margin-left: 15px; opacity: 0.5;">SIGNUP</button>
+    </div>
+</div>
+
+<nav>
+    <div class="nlogo">XVIRUS SOCIAL</div>
+    <div id="user-display" style="font-size: 0.7rem; color: var(--neon);"></div>
+</nav>
+
+<div class="container">
+    <div id="game-hub">
+        <div id="game-id" style="font-size: 0.6rem; color: var(--neon); opacity: 0.7; margin-bottom: 8px;">SYSTEM_DRIVE: SNAKE.EXE</div>
+        <div id="screen-container"><canvas id="gameCanvas" width="300" height="300"></canvas></div>
+        <div style="display: flex; justify-content: space-around; margin-top: 10px; font-weight: 900; font-size: 0.7rem; color: var(--neon);">
+            <div>SCORE: <span id="score">0</span></div>
+            <div>BEST: <span id="highScore">0</span></div>
+        </div>
+        <div class="lib-scroll" id="gameList"></div>
+    </div>
+    <div id="feed"></div>
+</div>
+
+<div class="post-input">
+    <input type="text" id="caption-in" class="inp" placeholder="Send to network...">
+    <button class="btn" onclick="addPost()">Post</button>
+</div>
+
+<script>
+    // --- AUTH & BAN SYSTEM ---
+    const BANNED_WORDS = ["badword1", "badword2"]; // Add actual swear words here
+    let currentUser = localStorage.getItem('xv_session');
+
+    function handleAuth(type) {
+        const u = document.getElementById('user-in').value;
+        const p = document.getElementById('pass-in').value;
+        if(!u || !p) return alert("Fields Required");
+
+        if(type === 'signup') {
+            localStorage.setItem(`user_${u}`, p);
+            alert("Account Created. Please Login.");
+        } else {
+            if(localStorage.getItem(`user_${u}`) === p) {
+                localStorage.setItem('xv_session', u);
+                location.reload();
+            } else {
+                alert("Access Denied.");
+            }
+        }
+    }
+
+    if(currentUser) {
+        document.getElementById('auth-screen').style.display = 'none';
+        document.getElementById('user-display').innerText = `ID: ${currentUser.toUpperCase()}`;
+    }
+
+    // --- CHAT SYSTEM ---
+    function addPost() {
+        const text = document.getElementById('caption-in').value;
+        if(!text) return;
+
+        // BANNED WORD CHECK (The Nuclear Option)
+        const lowerText = text.toLowerCase();
+        const found = BANNED_WORDS.some(word => lowerText.includes(word));
+
+        if(found) {
+            alert("VIOLATION DETECTED. ACCOUNT DELETED.");
+            localStorage.removeItem(`user_${currentUser}`);
+            localStorage.removeItem('xv_session');
+            localStorage.removeItem('xv_chat');
+            location.reload();
+            return;
+        }
+
+        const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        let chat = JSON.parse(localStorage.getItem('xv_chat')) || [];
+        chat.push({user: currentUser, text, time});
+        localStorage.setItem('xv_chat', JSON.stringify(chat));
+        renderChat();
+        document.getElementById('caption-in').value = '';
+    }
+
+    function renderChat() {
+        const feed = document.getElementById('feed');
+        let chat = JSON.parse(localStorage.getItem('xv_chat')) || [];
+        feed.innerHTML = chat.map(p => `
+            <div class="post">
+                <div class="p-header">${p.user.toUpperCase()} <small style="float:right; opacity:0.3">${p.time}</small></div>
+                <div class="p-caption"><b>${p.user.toLowerCase()}</b> ${p.text}</div>
+            </div>
+        `).reverse().join('');
+    }
+
+    // --- GAME ENGINE (23 Games) ---
+    const canvas = document.getElementById("gameCanvas"), ctx = canvas.getContext("2d");
+    let score = 0, highScore = localStorage.getItem('xv_high') || 0, active = true, currentGame = 'SNAKE';
+    let snake = [{x: 150, y: 150}], dx = 10, dy = 0, virus = {x: 50, y: 50};
+    let pX = 140, pY = 250, objs = [], bullets = [];
+
+    const games = ["Snake", "Virus_Hunt", "Defender", "Grid_Run", "Hack_Click", "Dodge_Core", "Data_Stream", "Void_Jump", "Neon_Pong", "Logic_Gate", "Bit_Catcher", "Signal_Lost", "Protocol", "Null_Entry", "Cortex", "Buffer", "Root_Access", "Encrypted", "Zero_Day", "Phish", "Firewall", "Mainframe", "Overclock"];
+    
+    games.forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'game-card'; div.innerText = name;
+        div.onclick = () => { currentGame = name.toUpperCase(); reset(); document.getElementById('game-id').innerText = `DRIVE: ${currentGame}.EXE`; };
+        document.getElementById('gameList').appendChild(div);
+    });
+
+    function reset() { score = 0; active = true; snake = [{x: 150, y: 150}]; objs = []; bullets = []; dx = 10; dy = 0; }
+
+    function draw() {
+        if (!active) return;
+        ctx.fillStyle = "black"; ctx.fillRect(0, 0, 300, 300);
+        ctx.fillStyle = "#00d4ff"; document.getElementById('score').innerText = score;
+        document.getElementById('highScore').innerText = highScore;
+
+        if (currentGame === 'SNAKE') {
+            const head = {x: snake[0].x + dx, y: snake[0].y + dy};
+            snake.unshift(head);
+            if (head.x === virus.x && head.y === virus.y) { score += 10; virus = {x: Math.floor(Math.random()*29)*10, y: Math.floor(Math.random()*29)*10}; } else { snake.pop(); }
+            snake.forEach(p => ctx.fillRect(p.x, p.y, 9, 9));
+            ctx.fillText("👾", virus.x, virus.y + 8);
+            if (head.x < 0 || head.x >= 300 || head.y < 0 || head.y >= 300) active = false;
+        } else {
+            ctx.fillRect(pX, pY, 20, 10);
+            if (Math.random() < 0.05) objs.push({x: Math.random()*280, y: 0, s: Math.random()*3+2});
+            objs.forEach((o, i) => {
+                o.y += o.s; ctx.fillText("👾", o.x, o.y);
+                if (o.y > pY && o.x > pX - 5 && o.x < pX + 20) active = false;
+                if (o.y > 300) { objs.splice(i, 1); score++; }
+            });
+            bullets.forEach((b, bi) => {
+                b.y -= 5; ctx.fillRect(b.x, b.y, 2, 5);
+                objs.forEach((o, oi) => {
+                    if (b.x > o.x && b.x < o.x + 15 && b.y < o.y) { objs.splice(oi, 1); bullets.splice(bi, 1); score += 5; }
+                });
+            });
+        }
+        if (!active) {
+            if (score > highScore) { highScore = score; localStorage.setItem('xv_high', score); }
+            setTimeout(reset, 1500);
+        }
+    }
+
+    document.addEventListener("keydown", e => {
+        if (currentGame === 'SNAKE') {
+            if (e.key === "ArrowLeft" && dx !== 10) { dx = -10; dy = 0; }
+            if (e.key === "ArrowRight" && dx !== -10) { dx = 10; dy = 0; }
+            if (e.key === "ArrowUp" && dy !== 10) { dx = 0; dy = -10; }
+            if (e.key === "ArrowDown" && dy !== -10) { dx = 0; dy = 10; }
+        } else {
+            if (e.key === "ArrowLeft") pX -= 15;
+            if (e.key === "ArrowRight") pX += 15;
+            if (e.key === " ") bullets.push({x: pX + 10, y: pY});
+        }
+    });
+
+    renderChat();
+    setInterval(draw, 80);
+</script>
+</body>
+</html>
